@@ -45,34 +45,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map4 Model
-                    (Value.intField "n" fs)
-                    (Value.intField "m" fs)
-                    (Value.intField "resolution" fs)
-                    (Value.strField "stroke" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"chladni\"\n"
-        ++ "    , n = "
-        ++ String.fromInt d.n
-        ++ "\n    , m = "
-        ++ String.fromInt d.m
-        ++ "\n    , resolution = "
-        ++ String.fromInt d.resolution
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "chladni" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -139,12 +124,12 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Mode"
-                    [ Form.slider "n" 1 12 1 (toFloat d.n) (\v -> toSource { d | n = round v })
-                    , Form.slider "m" 1 12 1 (toFloat d.m) (\v -> toSource { d | m = round v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.intSliderField #n toSource d "n" 1 12 1
+                    , Form.intSliderField #m toSource d "m" 1 12 1
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Quality"
-                    [ Form.slider "resolution" 60 220 2 (toFloat d.resolution) (\v -> toSource { d | resolution = round v })
+                    [ Form.intSliderField #resolution toSource d "resolution" 60 220 2
                     ]
                 , Form.group "Presets"
                     [ Form.presets

@@ -46,44 +46,19 @@ viz =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map5 (\cRe cIm maxIter resolution hue -> ( cRe, cIm, ( maxIter, resolution, hue ) ))
-                    (Value.numField "cRe" fs)
-                    (Value.numField "cIm" fs)
-                    (Value.intField "maxIter" fs)
-                    (Value.intField "resolution" fs)
-                    (Value.numField "hue" fs)
-                    |> Result.andThen
-                        (\( cRe, cIm, ( maxIter, resolution, hue ) ) ->
-                            Result.map (\stroke -> Model cRe cIm maxIter resolution hue stroke)
-                                (Value.strField "stroke" fs)
-                        )
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"julia\"\n"
-        ++ "    , cRe = "
-        ++ Value.numStr d.cRe
-        ++ "\n    , cIm = "
-        ++ Value.numStr d.cIm
-        ++ "\n    , maxIter = "
-        ++ String.fromInt d.maxIter
-        ++ "\n    , resolution = "
-        ++ String.fromInt d.resolution
-        ++ "\n    , hue = "
-        ++ Value.numStr d.hue
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "julia" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -203,16 +178,16 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Constant  c = cRe + cIm·i"
-                    [ Form.slider "cRe" -1 1 0.001 d.cRe (\v -> toSource { d | cRe = v })
-                    , Form.slider "cIm" -1 1 0.001 d.cIm (\v -> toSource { d | cIm = v })
+                    [ Form.sliderField #cRe toSource d "cRe" -1 1 0.001
+                    , Form.sliderField #cIm toSource d "cIm" -1 1 0.001
                     ]
                 , Form.group "Colour"
-                    [ Form.slider "hue" 0 360 1 d.hue (\v -> toSource { d | hue = v })
-                    , Form.colorRow "in-set" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.sliderField #hue toSource d "hue" 0 360 1
+                    , Form.colorField #stroke toSource d "in-set"
                     ]
                 , Form.group "Quality"
-                    [ Form.slider "max iterations" 20 120 1 (toFloat d.maxIter) (\v -> toSource { d | maxIter = round v })
-                    , Form.slider "resolution" 40 150 2 (toFloat d.resolution) (\v -> toSource { d | resolution = round v })
+                    [ Form.intSliderField #maxIter toSource d "max iterations" 20 120 1
+                    , Form.intSliderField #resolution toSource d "resolution" 40 150 2
                     ]
                 , Form.group "Presets"
                     [ Form.presets

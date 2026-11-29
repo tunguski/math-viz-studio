@@ -47,44 +47,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map5 (\p q samples yaw pitch -> ( p, q, ( samples, yaw, pitch ) ))
-                    (Value.intField "p" fs)
-                    (Value.intField "q" fs)
-                    (Value.intField "samples" fs)
-                    (Value.numField "yaw" fs)
-                    (Value.numField "pitch" fs)
-                    |> Result.andThen
-                        (\( p, q, ( samples, yaw, pitch ) ) ->
-                            Result.map (\stroke -> Model p q samples yaw pitch stroke)
-                                (Value.strField "stroke" fs)
-                        )
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"knot\"\n"
-        ++ "    , p = "
-        ++ String.fromInt d.p
-        ++ "\n    , q = "
-        ++ String.fromInt d.q
-        ++ "\n    , samples = "
-        ++ String.fromInt d.samples
-        ++ "\n    , yaw = "
-        ++ Value.numStr d.yaw
-        ++ "\n    , pitch = "
-        ++ Value.numStr d.pitch
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "knot" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -158,13 +133,13 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Knot"
-                    [ Form.slider "p (around)" 1 9 1 (toFloat d.p) (\v -> toSource { d | p = round v })
-                    , Form.slider "q (through)" 1 9 1 (toFloat d.q) (\v -> toSource { d | q = round v })
-                    , Form.slider "samples" 200 2000 50 (toFloat d.samples) (\v -> toSource { d | samples = round v })
+                    [ Form.intSliderField #p toSource d "p (around)" 1 9 1
+                    , Form.intSliderField #q toSource d "q (through)" 1 9 1
+                    , Form.intSliderField #samples toSource d "samples" 200 2000 50
                     ]
                 , Form.group "View"
-                    [ Form.slider "pitch" 0 6.2832 0.01 d.pitch (\v -> toSource { d | pitch = v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.sliderField #pitch toSource d "pitch" 0 6.2832 0.01
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Presets"
                     [ Form.presets

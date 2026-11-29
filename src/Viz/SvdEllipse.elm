@@ -47,36 +47,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map5 Model
-                    (Value.numField "a" fs)
-                    (Value.numField "b" fs)
-                    (Value.numField "c" fs)
-                    (Value.numField "d" fs)
-                    (Value.strField "stroke" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"svd\"\n    , a = "
-        ++ Value.numStr d.a
-        ++ "\n    , b = "
-        ++ Value.numStr d.b
-        ++ "\n    , c = "
-        ++ Value.numStr d.c
-        ++ "\n    , d = "
-        ++ Value.numStr d.d
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "svd" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -180,11 +163,11 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Matrix A = [[a, b], [c, d]]"
-                    [ Form.slider "a" -2 2 0.05 d.a (\v -> toSource { d | a = v })
-                    , Form.slider "b" -2 2 0.05 d.b (\v -> toSource { d | b = v })
-                    , Form.slider "c" -2 2 0.05 d.c (\v -> toSource { d | c = v })
-                    , Form.slider "d" -2 2 0.05 d.d (\v -> toSource { d | d = v })
-                    , Form.colorRow "ellipse" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.sliderField #a toSource d "a" -2 2 0.05
+                    , Form.sliderField #b toSource d "b" -2 2 0.05
+                    , Form.sliderField #c toSource d "c" -2 2 0.05
+                    , Form.sliderField #d toSource d "d" -2 2 0.05
+                    , Form.colorField #stroke toSource d "ellipse"
                     ]
                 , Form.group "Presets"
                     [ Form.presets

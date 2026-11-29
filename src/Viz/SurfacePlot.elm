@@ -47,46 +47,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map5 (\fn warp segU segV yaw -> ( fn, warp, ( segU, segV, yaw ) ))
-                    (Value.strField "fn" fs)
-                    (Value.numField "warp" fs)
-                    (Value.intField "segU" fs)
-                    (Value.intField "segV" fs)
-                    (Value.numField "yaw" fs)
-                    |> Result.andThen
-                        (\( fn, warp, ( segU, segV, yaw ) ) ->
-                            Result.map2 (\pitch stroke -> Model fn warp segU segV yaw pitch stroke)
-                                (Value.numField "pitch" fs)
-                                (Value.strField "stroke" fs)
-                        )
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"heightfield\"\n    , fn = \""
-        ++ d.fn
-        ++ "\"\n    , warp = "
-        ++ Value.numStr d.warp
-        ++ "\n    , segU = "
-        ++ String.fromInt d.segU
-        ++ "\n    , segV = "
-        ++ String.fromInt d.segV
-        ++ "\n    , yaw = "
-        ++ Value.numStr d.yaw
-        ++ "\n    , pitch = "
-        ++ Value.numStr d.pitch
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "heightfield" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -172,9 +145,9 @@ controls source =
                         ]
                     ]
                 , Form.group "Display"
-                    [ Form.slider "height" 0.2 2.5 0.05 d.warp (\v -> toSource { d | warp = v })
+                    [ Form.sliderField #warp toSource d "height" 0.2 2.5 0.05
                     , Form.slider "mesh" 6 40 1 (toFloat d.segU) (\v -> toSource { d | segU = round v, segV = round v })
-                    , Form.slider "pitch" 0 6.2832 0.01 d.pitch (\v -> toSource { d | pitch = v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    , Form.sliderField #pitch toSource d "pitch" 0 6.2832 0.01
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 ]

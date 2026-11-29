@@ -44,33 +44,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map4 Model
-                    (Value.intField "steps" fs)
-                    (Value.intField "seed" fs)
-                    (Value.numField "alpha" fs)
-                    (Value.strField "stroke" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"levy\"\n    , steps = "
-        ++ String.fromInt d.steps
-        ++ "\n    , seed = "
-        ++ String.fromInt d.seed
-        ++ "\n    , alpha = "
-        ++ Value.numStr d.alpha
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "levy" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -138,10 +124,10 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Flight"
-                    [ Form.slider "steps" 100 8000 50 (toFloat d.steps) (\v -> toSource { d | steps = round v })
-                    , Form.slider "alpha (tail)" 0.6 3 0.05 d.alpha (\v -> toSource { d | alpha = v })
-                    , Form.slider "seed" 1 200 1 (toFloat d.seed) (\v -> toSource { d | seed = round v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.intSliderField #steps toSource d "steps" 100 8000 50
+                    , Form.sliderField #alpha toSource d "alpha (tail)" 0.6 3 0.05
+                    , Form.intSliderField #seed toSource d "seed" 1 200 1
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Presets"
                     [ Form.presets

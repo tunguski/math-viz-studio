@@ -44,33 +44,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map4 Model
-                    (Value.intField "bigR" fs)
-                    (Value.intField "smallR" fs)
-                    (Value.intField "samples" fs)
-                    (Value.strField "stroke" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"epicycloid\"\n    , bigR = "
-        ++ String.fromInt d.bigR
-        ++ "\n    , smallR = "
-        ++ String.fromInt d.smallR
-        ++ "\n    , samples = "
-        ++ String.fromInt d.samples
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "epicycloid" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -126,9 +112,9 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Circles"
-                    [ Form.slider "fixed radius" 1 12 1 (toFloat d.bigR) (\v -> toSource { d | bigR = round v })
-                    , Form.slider "rolling radius" 1 9 1 (toFloat d.smallR) (\v -> toSource { d | smallR = round v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.intSliderField #bigR toSource d "fixed radius" 1 12 1
+                    , Form.intSliderField #smallR toSource d "rolling radius" 1 9 1
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Presets"
                     [ Form.presets

@@ -41,19 +41,24 @@ viz =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+vec3Codec : Value.ValueCodec Vec3
+vec3Codec =
+    Value.customCodec vertex vecStr
+
+
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model using [ vec3Codec ]
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map5 Model
-                    (Value.listField "vertices" fs |> Result.andThen (Value.traverse vertex))
-                    (Value.listField "edges" fs |> Result.andThen (Value.traverse edge))
-                    (Value.numField "yaw" fs)
-                    (Value.numField "pitch" fs)
-                    (Value.strField "stroke" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
+
+
+toSource : Model -> String
+toSource =
+    Value.printScene "polyhedron" modelCodec
 
 
 vertex : V -> Result String Vec3
@@ -70,45 +75,9 @@ vertex v =
             )
 
 
-edge : V -> Result String ( Int, Int )
-edge v =
-    Value.tuple v
-        |> Result.andThen
-            (\xs ->
-                case xs of
-                    [ a, b ] ->
-                        Result.map2 Tuple.pair (Value.int a) (Value.int b)
-
-                    _ ->
-                        Err "Expected a 2-tuple edge like ( 0, 1 )"
-            )
-
-
-toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"polyhedron\"\n"
-        ++ "    , vertices =\n        "
-        ++ Value.renderList "        " (List.map vecStr d.vertices)
-        ++ "\n    , edges =\n        "
-        ++ Value.renderList "        " (List.map edgeStr d.edges)
-        ++ "\n    , yaw = "
-        ++ Value.numStr d.yaw
-        ++ "\n    , pitch = "
-        ++ Value.numStr d.pitch
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
-
 vecStr : Vec3 -> String
 vecStr v =
     "( " ++ Value.numStr v.x ++ ", " ++ Value.numStr v.y ++ ", " ++ Value.numStr v.z ++ " )"
-
-
-edgeStr : ( Int, Int ) -> String
-edgeStr ( i, j ) =
-    "( " ++ String.fromInt i ++ ", " ++ String.fromInt j ++ " )"
 
 
 

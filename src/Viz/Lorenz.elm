@@ -47,50 +47,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map5 (\sigma rho beta dt steps -> ( sigma, rho, ( beta, dt, steps ) ))
-                    (Value.numField "sigma" fs)
-                    (Value.numField "rho" fs)
-                    (Value.numField "beta" fs)
-                    (Value.numField "dt" fs)
-                    (Value.intField "steps" fs)
-                    |> Result.andThen
-                        (\( sigma, rho, ( beta, dt, steps ) ) ->
-                            Result.map3 (\yaw pitch stroke -> Model sigma rho beta dt steps yaw pitch stroke)
-                                (Value.numField "yaw" fs)
-                                (Value.numField "pitch" fs)
-                                (Value.strField "stroke" fs)
-                        )
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"lorenz\"\n"
-        ++ "    , sigma = "
-        ++ Value.numStr d.sigma
-        ++ "\n    , rho = "
-        ++ Value.numStr d.rho
-        ++ "\n    , beta = "
-        ++ Value.numStr d.beta
-        ++ "\n    , dt = "
-        ++ Value.numStr d.dt
-        ++ "\n    , steps = "
-        ++ String.fromInt d.steps
-        ++ "\n    , yaw = "
-        ++ Value.numStr d.yaw
-        ++ "\n    , pitch = "
-        ++ Value.numStr d.pitch
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "lorenz" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -164,17 +133,17 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Flow"
-                    [ Form.slider "sigma (σ)" 0 20 0.1 d.sigma (\v -> toSource { d | sigma = v })
-                    , Form.slider "rho (ρ)" 0 100 0.1 d.rho (\v -> toSource { d | rho = v })
-                    , Form.slider "beta (β)" 0 5 0.01 d.beta (\v -> toSource { d | beta = v })
+                    [ Form.sliderField #sigma toSource d "sigma (σ)" 0 20 0.1
+                    , Form.sliderField #rho toSource d "rho (ρ)" 0 100 0.1
+                    , Form.sliderField #beta toSource d "beta (β)" 0 5 0.01
                     ]
                 , Form.group "Integration"
-                    [ Form.slider "dt" 0.001 0.02 0.001 d.dt (\v -> toSource { d | dt = v })
-                    , Form.slider "steps" 1000 16000 500 (toFloat d.steps) (\v -> toSource { d | steps = round v })
+                    [ Form.sliderField #dt toSource d "dt" 0.001 0.02 0.001
+                    , Form.intSliderField #steps toSource d "steps" 1000 16000 500
                     ]
                 , Form.group "View"
-                    [ Form.slider "pitch" 0 6.2832 0.01 d.pitch (\v -> toSource { d | pitch = v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.sliderField #pitch toSource d "pitch" 0 6.2832 0.01
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Presets"
                     [ Form.presets

@@ -44,30 +44,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map3 Model
-                    (Value.intField "size" fs)
-                    (Value.intField "seed" fs)
-                    (Value.strField "stroke" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"truchet\"\n    , size = "
-        ++ String.fromInt d.size
-        ++ "\n    , seed = "
-        ++ String.fromInt d.seed
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "truchet" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -140,9 +129,9 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Tiling"
-                    [ Form.slider "grid size" 3 40 1 (toFloat d.size) (\v -> toSource { d | size = round v })
-                    , Form.slider "seed" 1 200 1 (toFloat d.seed) (\v -> toSource { d | seed = round v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.intSliderField #size toSource d "grid size" 3 40 1
+                    , Form.intSliderField #seed toSource d "seed" 1 200 1
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Presets"
                     [ Form.presets

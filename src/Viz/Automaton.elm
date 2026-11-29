@@ -47,37 +47,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map5 Model
-                    (Value.intField "rule" fs)
-                    (Value.intField "width" fs)
-                    (Value.intField "generations" fs)
-                    (Value.listField "seed" fs |> Result.andThen (Value.traverse Value.int))
-                    (Value.strField "stroke" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"automaton\"\n"
-        ++ "    , rule = "
-        ++ String.fromInt d.rule
-        ++ "\n    , width = "
-        ++ String.fromInt d.width
-        ++ "\n    , generations = "
-        ++ String.fromInt d.generations
-        ++ "\n    , seed = "
-        ++ Value.renderList "        " (List.map String.fromInt d.seed)
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "automaton" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -191,7 +173,7 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Rule"
-                    [ Form.slider "rule" 0 255 1 (toFloat d.rule) (\v -> toSource { d | rule = round v })
+                    [ Form.intSliderField #rule toSource d "rule" 0 255 1
                     , Form.presets
                         [ Form.preset "30" (toSource { d | rule = 30 })
                         , Form.preset "90" (toSource { d | rule = 90 })
@@ -203,9 +185,9 @@ controls source =
                         ]
                     ]
                 , Form.group "Grid"
-                    [ Form.slider "width" 21 201 2 (toFloat d.width) (\v -> toSource { d | width = round v })
-                    , Form.slider "generations" 10 160 1 (toFloat d.generations) (\v -> toSource { d | generations = round v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.intSliderField #width toSource d "width" 21 201 2
+                    , Form.intSliderField #generations toSource d "generations" 10 160 1
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.hint "Seed cells (column offsets from centre) live in the Code tab."
                 ]

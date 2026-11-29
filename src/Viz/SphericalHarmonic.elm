@@ -48,49 +48,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map5 (\l m bump segU segV -> ( l, m, ( bump, segU, segV ) ))
-                    (Value.intField "l" fs)
-                    (Value.intField "m" fs)
-                    (Value.numField "bump" fs)
-                    (Value.intField "segU" fs)
-                    (Value.intField "segV" fs)
-                    |> Result.andThen
-                        (\( l, m, ( bump, segU, segV ) ) ->
-                            Result.map3 (\yaw pitch stroke -> Model l m bump segU segV yaw pitch stroke)
-                                (Value.numField "yaw" fs)
-                                (Value.numField "pitch" fs)
-                                (Value.strField "stroke" fs)
-                        )
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"sphere\"\n    , l = "
-        ++ String.fromInt d.l
-        ++ "\n    , m = "
-        ++ String.fromInt d.m
-        ++ "\n    , bump = "
-        ++ Value.numStr d.bump
-        ++ "\n    , segU = "
-        ++ String.fromInt d.segU
-        ++ "\n    , segV = "
-        ++ String.fromInt d.segV
-        ++ "\n    , yaw = "
-        ++ Value.numStr d.yaw
-        ++ "\n    , pitch = "
-        ++ Value.numStr d.pitch
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "sphere" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -137,15 +107,15 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Harmonic"
-                    [ Form.slider "l (latitude)" 0 9 1 (toFloat d.l) (\v -> toSource { d | l = round v })
-                    , Form.slider "m (longitude)" 0 9 1 (toFloat d.m) (\v -> toSource { d | m = round v })
-                    , Form.slider "bump" 0 0.9 0.02 d.bump (\v -> toSource { d | bump = v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.intSliderField #l toSource d "l (latitude)" 0 9 1
+                    , Form.intSliderField #m toSource d "m (longitude)" 0 9 1
+                    , Form.sliderField #bump toSource d "bump" 0 0.9 0.02
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Mesh"
-                    [ Form.slider "longitude lines" 8 48 1 (toFloat d.segU) (\v -> toSource { d | segU = round v })
-                    , Form.slider "latitude lines" 5 40 1 (toFloat d.segV) (\v -> toSource { d | segV = round v })
-                    , Form.slider "pitch" 0 6.2832 0.01 d.pitch (\v -> toSource { d | pitch = v })
+                    [ Form.intSliderField #segU toSource d "longitude lines" 8 48 1
+                    , Form.intSliderField #segV toSource d "latitude lines" 5 40 1
+                    , Form.sliderField #pitch toSource d "pitch" 0 6.2832 0.01
                     ]
                 , Form.group "Presets"
                     [ Form.presets

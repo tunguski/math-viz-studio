@@ -41,51 +41,18 @@ viz =
 
 
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map4 Model
-                    (Value.listField "nodes" fs |> Result.andThen (Value.traverse Value.str))
-                    (Value.listField "edges" fs |> Result.andThen (Value.traverse edge))
-                    (Value.intField "iterations" fs)
-                    (Value.strField "stroke" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
-edge : Value.V -> Result String ( Int, Int )
-edge v =
-    Value.tuple v
-        |> Result.andThen
-            (\xs ->
-                case xs of
-                    [ a, b ] ->
-                        Result.map2 Tuple.pair (Value.int a) (Value.int b)
-
-                    _ ->
-                        Err "Expected a 2-tuple edge like ( 0, 1 )"
-            )
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"graph\"\n"
-        ++ "    , nodes =\n        "
-        ++ Value.renderList "        " (List.map (\name -> "\"" ++ name ++ "\"") d.nodes)
-        ++ "\n    , edges =\n        "
-        ++ Value.renderList "        " (List.map edgeStr d.edges)
-        ++ "\n    , iterations = "
-        ++ String.fromInt d.iterations
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
-
-edgeStr : ( Int, Int ) -> String
-edgeStr ( i, j ) =
-    "( " ++ String.fromInt i ++ ", " ++ String.fromInt j ++ " )"
+toSource =
+    Value.printScene "graph" modelCodec
 
 
 

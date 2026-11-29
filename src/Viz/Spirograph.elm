@@ -45,37 +45,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map5 Model
-                    (Value.intField "bigR" fs)
-                    (Value.intField "smallR" fs)
-                    (Value.numField "pen" fs)
-                    (Value.intField "samples" fs)
-                    (Value.strField "stroke" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"spirograph\"\n"
-        ++ "    , bigR = "
-        ++ String.fromInt d.bigR
-        ++ "\n    , smallR = "
-        ++ String.fromInt d.smallR
-        ++ "\n    , pen = "
-        ++ Value.numStr d.pen
-        ++ "\n    , samples = "
-        ++ String.fromInt d.samples
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "spirograph" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -135,10 +117,10 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Gears"
-                    [ Form.slider "outer radius" 3 13 1 (toFloat d.bigR) (\v -> toSource { d | bigR = round v })
-                    , Form.slider "inner radius" 1 12 1 (toFloat d.smallR) (\v -> toSource { d | smallR = round v })
-                    , Form.slider "pen offset" 0.1 1 0.02 d.pen (\v -> toSource { d | pen = v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.intSliderField #bigR toSource d "outer radius" 3 13 1
+                    , Form.intSliderField #smallR toSource d "inner radius" 1 12 1
+                    , Form.sliderField #pen toSource d "pen offset" 0.1 1 0.02
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Presets"
                     [ Form.presets

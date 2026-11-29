@@ -62,55 +62,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map4 Model
-                    (Value.listField "x" fs |> Result.andThen (Value.traverse pendulum))
-                    (Value.listField "y" fs |> Result.andThen (Value.traverse pendulum))
-                    (Value.intField "samples" fs)
-                    (Value.strField "stroke" fs)
-            )
-
-
-pendulum : V -> Result String Pendulum
-pendulum v =
-    Value.record v
-        |> Result.andThen
-            (\fs ->
-                Result.map4 Pendulum
-                    (Value.numField "amp" fs)
-                    (Value.numField "freq" fs)
-                    (Value.numField "phase" fs)
-                    (Value.numField "decay" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"harmonograph\"\n"
-        ++ "    , x =\n        "
-        ++ Value.renderList "        " (List.map pendulumStr d.x)
-        ++ "\n    , y =\n        "
-        ++ Value.renderList "        " (List.map pendulumStr d.y)
-        ++ "\n    , samples = "
-        ++ String.fromInt d.samples
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
-
-pendulumStr : Pendulum -> String
-pendulumStr p =
-    let
-        n =
-            Value.numStr
-    in
-    "{ amp = " ++ n p.amp ++ ", freq = " ++ n p.freq ++ ", phase = " ++ n p.phase ++ ", decay = " ++ n p.decay ++ " }"
+toSource =
+    Value.printScene "harmonograph" modelCodec
 
 
 

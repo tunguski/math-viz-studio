@@ -44,30 +44,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map3 Model
-                    (Value.intField "count" fs)
-                    (Value.intField "seed" fs)
-                    (Value.strField "stroke" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"hull\"\n    , count = "
-        ++ String.fromInt d.count
-        ++ "\n    , seed = "
-        ++ String.fromInt d.seed
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "hull" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -182,9 +171,9 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Points"
-                    [ Form.slider "count" 3 400 1 (toFloat d.count) (\v -> toSource { d | count = round v })
-                    , Form.slider "seed" 1 200 1 (toFloat d.seed) (\v -> toSource { d | seed = round v })
-                    , Form.colorRow "hull" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.intSliderField #count toSource d "count" 3 400 1
+                    , Form.intSliderField #seed toSource d "seed" 1 200 1
+                    , Form.colorField #stroke toSource d "hull"
                     ]
                 , Form.group "Presets"
                     [ Form.presets

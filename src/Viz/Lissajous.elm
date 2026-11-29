@@ -44,35 +44,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map5 Model
-                    (Value.intField "freqX" fs)
-                    (Value.intField "freqY" fs)
-                    (Value.numField "phase" fs)
-                    (Value.intField "samples" fs)
-                    (Value.strField "stroke" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"lissajous\"\n    , freqX = "
-        ++ String.fromInt d.freqX
-        ++ "\n    , freqY = "
-        ++ String.fromInt d.freqY
-        ++ "\n    , phase = "
-        ++ Value.numStr d.phase
-        ++ "\n    , samples = "
-        ++ String.fromInt d.samples
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
+toSource =
+    Value.printScene "lissajous" modelCodec
 
 
 
@@ -111,10 +95,10 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Oscillation"
-                    [ Form.slider "x frequency" 1 12 1 (toFloat d.freqX) (\v -> toSource { d | freqX = round v })
-                    , Form.slider "y frequency" 1 12 1 (toFloat d.freqY) (\v -> toSource { d | freqY = round v })
-                    , Form.slider "phase" 0 6.2832 0.01 d.phase (\v -> toSource { d | phase = v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.intSliderField #freqX toSource d "x frequency" 1 12 1
+                    , Form.intSliderField #freqY toSource d "y frequency" 1 12 1
+                    , Form.sliderField #phase toSource d "phase" 0 6.2832 0.01
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Presets"
                     [ Form.presets

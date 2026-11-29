@@ -43,59 +43,19 @@ viz =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map3 Model
-                    (Value.listField "maps" fs |> Result.andThen (Value.traverse affine))
-                    (Value.intField "points" fs)
-                    (Value.strField "stroke" fs)
-            )
-
-
-affine : V -> Result String Affine
-affine v =
-    Value.record v
-        |> Result.andThen
-            (\fs ->
-                Result.map5 (\a b c d e -> ( a, b, ( c, d, e ) ))
-                    (Value.numField "a" fs)
-                    (Value.numField "b" fs)
-                    (Value.numField "c" fs)
-                    (Value.numField "d" fs)
-                    (Value.numField "e" fs)
-                    |> Result.andThen
-                        (\( a, b, ( c, d, e ) ) ->
-                            Result.map2 (\f p -> Affine a b c d e f p)
-                                (Value.numField "f" fs)
-                                (Value.numField "p" fs)
-                        )
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"ifs\"\n"
-        ++ "    , maps =\n        "
-        ++ Value.renderList "        " (List.map affineStr d.maps)
-        ++ "\n    , points = "
-        ++ String.fromInt d.points
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
-
-affineStr : Affine -> String
-affineStr m =
-    let
-        n =
-            Value.numStr
-    in
-    "{ a = " ++ n m.a ++ ", b = " ++ n m.b ++ ", c = " ++ n m.c ++ ", d = " ++ n m.d ++ ", e = " ++ n m.e ++ ", f = " ++ n m.f ++ ", p = " ++ n m.p ++ " }"
+toSource =
+    Value.printScene "ifs" modelCodec
 
 
 

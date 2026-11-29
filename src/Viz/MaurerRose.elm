@@ -43,31 +43,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map3 Model
-                    (Value.intField "n" fs)
-                    (Value.intField "d" fs)
-                    (Value.strField "stroke" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"rose\"\n"
-        ++ "    , n = "
-        ++ String.fromInt d.n
-        ++ "\n    , d = "
-        ++ String.fromInt d.d
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "rose" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -110,9 +98,9 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Curve"
-                    [ Form.slider "n (petals)" 1 12 1 (toFloat d.n) (\v -> toSource { d | n = round v })
-                    , Form.slider "d (degrees)" 1 179 1 (toFloat d.d) (\v -> toSource { d | d = round v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.intSliderField #n toSource d "n (petals)" 1 12 1
+                    , Form.intSliderField #d toSource d "d (degrees)" 1 179 1
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Presets"
                     [ Form.presets

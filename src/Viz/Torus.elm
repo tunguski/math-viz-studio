@@ -49,47 +49,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map5 (\bigR smallR segU segV yaw -> ( bigR, smallR, ( segU, segV, yaw ) ))
-                    (Value.numField "bigR" fs)
-                    (Value.numField "smallR" fs)
-                    (Value.intField "segU" fs)
-                    (Value.intField "segV" fs)
-                    (Value.numField "yaw" fs)
-                    |> Result.andThen
-                        (\( bigR, smallR, ( segU, segV, yaw ) ) ->
-                            Result.map2 (\pitch stroke -> Model bigR smallR segU segV yaw pitch stroke)
-                                (Value.numField "pitch" fs)
-                                (Value.strField "stroke" fs)
-                        )
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"torus\"\n"
-        ++ "    , bigR = "
-        ++ Value.numStr d.bigR
-        ++ "\n    , smallR = "
-        ++ Value.numStr d.smallR
-        ++ "\n    , segU = "
-        ++ String.fromInt d.segU
-        ++ "\n    , segV = "
-        ++ String.fromInt d.segV
-        ++ "\n    , yaw = "
-        ++ Value.numStr d.yaw
-        ++ "\n    , pitch = "
-        ++ Value.numStr d.pitch
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "torus" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -168,14 +140,14 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Shape"
-                    [ Form.slider "ring radius" 0.4 3 0.05 d.bigR (\v -> toSource { d | bigR = v })
-                    , Form.slider "tube radius" 0.2 2 0.05 d.smallR (\v -> toSource { d | smallR = v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.sliderField #bigR toSource d "ring radius" 0.4 3 0.05
+                    , Form.sliderField #smallR toSource d "tube radius" 0.2 2 0.05
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Mesh"
-                    [ Form.slider "loops" 8 48 1 (toFloat d.segU) (\v -> toSource { d | segU = round v })
-                    , Form.slider "tube divisions" 4 32 1 (toFloat d.segV) (\v -> toSource { d | segV = round v })
-                    , Form.slider "pitch" 0 6.2832 0.01 d.pitch (\v -> toSource { d | pitch = v })
+                    [ Form.intSliderField #segU toSource d "loops" 8 48 1
+                    , Form.intSliderField #segV toSource d "tube divisions" 4 32 1
+                    , Form.sliderField #pitch toSource d "pitch" 0 6.2832 0.01
                     ]
                 , Form.group "Presets"
                     [ Form.presets

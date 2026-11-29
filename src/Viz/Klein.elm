@@ -46,43 +46,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map5 (\bulge segU segV yaw pitch -> ( bulge, segU, ( segV, yaw, pitch ) ))
-                    (Value.numField "bulge" fs)
-                    (Value.intField "segU" fs)
-                    (Value.intField "segV" fs)
-                    (Value.numField "yaw" fs)
-                    (Value.numField "pitch" fs)
-                    |> Result.andThen
-                        (\( bulge, segU, ( segV, yaw, pitch ) ) ->
-                            Result.map (\stroke -> Model bulge segU segV yaw pitch stroke)
-                                (Value.strField "stroke" fs)
-                        )
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"klein\"\n    , bulge = "
-        ++ Value.numStr d.bulge
-        ++ "\n    , segU = "
-        ++ String.fromInt d.segU
-        ++ "\n    , segV = "
-        ++ String.fromInt d.segV
-        ++ "\n    , yaw = "
-        ++ Value.numStr d.yaw
-        ++ "\n    , pitch = "
-        ++ Value.numStr d.pitch
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "klein" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -132,13 +108,13 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Shape"
-                    [ Form.slider "bulge" -1.2 2 0.05 d.bulge (\v -> toSource { d | bulge = v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.sliderField #bulge toSource d "bulge" -1.2 2 0.05
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Mesh"
-                    [ Form.slider "u divisions" 12 56 1 (toFloat d.segU) (\v -> toSource { d | segU = round v })
-                    , Form.slider "v divisions" 8 40 1 (toFloat d.segV) (\v -> toSource { d | segV = round v })
-                    , Form.slider "pitch" 0 6.2832 0.01 d.pitch (\v -> toSource { d | pitch = v })
+                    [ Form.intSliderField #segU toSource d "u divisions" 12 56 1
+                    , Form.intSliderField #segV toSource d "v divisions" 8 40 1
+                    , Form.sliderField #pitch toSource d "pitch" 0 6.2832 0.01
                     ]
                 , Form.group "Presets"
                     [ Form.presets

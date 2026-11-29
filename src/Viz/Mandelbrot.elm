@@ -50,47 +50,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map5 (\cx cy zoom mi res -> ( cx, cy, ( zoom, mi, res ) ))
-                    (Value.numField "centerX" fs)
-                    (Value.numField "centerY" fs)
-                    (Value.numField "zoom" fs)
-                    (Value.intField "maxIter" fs)
-                    (Value.intField "resolution" fs)
-                    |> Result.andThen
-                        (\( cx, cy, ( zoom, mi, res ) ) ->
-                            Result.map2 (\hue stroke -> Model cx cy zoom mi res hue stroke)
-                                (Value.numField "hue" fs)
-                                (Value.strField "stroke" fs)
-                        )
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"mandelbrot\"\n"
-        ++ "    , centerX = "
-        ++ Value.numStr d.centerX
-        ++ "\n    , centerY = "
-        ++ Value.numStr d.centerY
-        ++ "\n    , zoom = "
-        ++ Value.numStr d.zoom
-        ++ "\n    , maxIter = "
-        ++ String.fromInt d.maxIter
-        ++ "\n    , resolution = "
-        ++ String.fromInt d.resolution
-        ++ "\n    , hue = "
-        ++ Value.numStr d.hue
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "mandelbrot" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -191,17 +163,17 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Viewport"
-                    [ Form.slider "centre x" -2 1 0.001 d.centerX (\v -> toSource { d | centerX = v })
-                    , Form.slider "centre y" -1.5 1.5 0.001 d.centerY (\v -> toSource { d | centerY = v })
-                    , Form.slider "zoom" 0.5 200 0.5 d.zoom (\v -> toSource { d | zoom = v })
+                    [ Form.sliderField #centerX toSource d "centre x" -2 1 0.001
+                    , Form.sliderField #centerY toSource d "centre y" -1.5 1.5 0.001
+                    , Form.sliderField #zoom toSource d "zoom" 0.5 200 0.5
                     ]
                 , Form.group "Colour"
-                    [ Form.slider "hue" 0 360 1 d.hue (\v -> toSource { d | hue = v })
-                    , Form.colorRow "in-set" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.sliderField #hue toSource d "hue" 0 360 1
+                    , Form.colorField #stroke toSource d "in-set"
                     ]
                 , Form.group "Quality"
-                    [ Form.slider "max iterations" 20 200 1 (toFloat d.maxIter) (\v -> toSource { d | maxIter = round v })
-                    , Form.slider "resolution" 40 150 2 (toFloat d.resolution) (\v -> toSource { d | resolution = round v })
+                    [ Form.intSliderField #maxIter toSource d "max iterations" 20 200 1
+                    , Form.intSliderField #resolution toSource d "resolution" 40 150 2
                     ]
                 , Form.group "Presets"
                     [ Form.presets

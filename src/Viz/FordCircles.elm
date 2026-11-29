@@ -43,27 +43,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map2 Model
-                    (Value.intField "maxQ" fs)
-                    (Value.strField "stroke" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"ford\"\n    , maxQ = "
-        ++ String.fromInt d.maxQ
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "ford" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -129,8 +121,8 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Packing"
-                    [ Form.slider "max denominator" 2 40 1 (toFloat d.maxQ) (\v -> toSource { d | maxQ = round v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.intSliderField #maxQ toSource d "max denominator" 2 40 1
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Presets"
                     [ Form.presets

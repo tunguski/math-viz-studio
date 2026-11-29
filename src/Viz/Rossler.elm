@@ -48,50 +48,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map5 (\a b c dt steps -> ( a, b, ( c, dt, steps ) ))
-                    (Value.numField "a" fs)
-                    (Value.numField "b" fs)
-                    (Value.numField "c" fs)
-                    (Value.numField "dt" fs)
-                    (Value.intField "steps" fs)
-                    |> Result.andThen
-                        (\( a, b, ( c, dt, steps ) ) ->
-                            Result.map3 (\yaw pitch stroke -> Model a b c dt steps yaw pitch stroke)
-                                (Value.numField "yaw" fs)
-                                (Value.numField "pitch" fs)
-                                (Value.strField "stroke" fs)
-                        )
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"rossler\"\n"
-        ++ "    , a = "
-        ++ Value.numStr d.a
-        ++ "\n    , b = "
-        ++ Value.numStr d.b
-        ++ "\n    , c = "
-        ++ Value.numStr d.c
-        ++ "\n    , dt = "
-        ++ Value.numStr d.dt
-        ++ "\n    , steps = "
-        ++ String.fromInt d.steps
-        ++ "\n    , yaw = "
-        ++ Value.numStr d.yaw
-        ++ "\n    , pitch = "
-        ++ Value.numStr d.pitch
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "rossler" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -162,17 +131,17 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Flow"
-                    [ Form.slider "a" 0 0.4 0.005 d.a (\v -> toSource { d | a = v })
-                    , Form.slider "b" 0 2 0.01 d.b (\v -> toSource { d | b = v })
-                    , Form.slider "c" 2 12 0.05 d.c (\v -> toSource { d | c = v })
+                    [ Form.sliderField #a toSource d "a" 0 0.4 0.005
+                    , Form.sliderField #b toSource d "b" 0 2 0.01
+                    , Form.sliderField #c toSource d "c" 2 12 0.05
                     ]
                 , Form.group "Integration"
-                    [ Form.slider "dt" 0.005 0.06 0.001 d.dt (\v -> toSource { d | dt = v })
-                    , Form.slider "steps" 1000 16000 500 (toFloat d.steps) (\v -> toSource { d | steps = round v })
+                    [ Form.sliderField #dt toSource d "dt" 0.005 0.06 0.001
+                    , Form.intSliderField #steps toSource d "steps" 1000 16000 500
                     ]
                 , Form.group "View"
-                    [ Form.slider "pitch" 0 6.2832 0.01 d.pitch (\v -> toSource { d | pitch = v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.sliderField #pitch toSource d "pitch" 0 6.2832 0.01
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Presets"
                     [ Form.presets

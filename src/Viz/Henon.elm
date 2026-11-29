@@ -44,33 +44,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map4 Model
-                    (Value.numField "a" fs)
-                    (Value.numField "b" fs)
-                    (Value.intField "points" fs)
-                    (Value.strField "stroke" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"henon\"\n    , a = "
-        ++ Value.numStr d.a
-        ++ "\n    , b = "
-        ++ Value.numStr d.b
-        ++ "\n    , points = "
-        ++ String.fromInt d.points
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "henon" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -123,10 +109,10 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Parameters"
-                    [ Form.slider "a" 0.8 1.45 0.005 d.a (\v -> toSource { d | a = v })
-                    , Form.slider "b" 0.1 0.4 0.005 d.b (\v -> toSource { d | b = v })
-                    , Form.slider "points" 5000 60000 1000 (toFloat d.points) (\v -> toSource { d | points = round v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.sliderField #a toSource d "a" 0.8 1.45 0.005
+                    , Form.sliderField #b toSource d "b" 0.1 0.4 0.005
+                    , Form.intSliderField #points toSource d "points" 5000 60000 1000
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Presets"
                     [ Form.presets

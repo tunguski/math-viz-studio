@@ -42,28 +42,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map2 Model
-                    (Value.intField "order" fs)
-                    (Value.strField "stroke" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"hilbert\"\n"
-        ++ "    , order = "
-        ++ String.fromInt d.order
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "hilbert" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -143,8 +134,8 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Curve"
-                    [ Form.slider "order" 1 6 1 (toFloat d.order) (\v -> toSource { d | order = round v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.intSliderField #order toSource d "order" 1 6 1
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Presets"
                     [ Form.presets

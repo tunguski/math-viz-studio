@@ -44,43 +44,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map3 Model
-                    (Value.listField "sites" fs |> Result.andThen (Value.traverse site))
-                    (Value.intField "resolution" fs)
-                    (Value.numField "hue" fs)
-            )
-
-
-site : Value.V -> Result String ( Float, Float )
-site v =
-    Value.tuple v
-        |> Result.andThen
-            (\xs ->
-                case xs of
-                    [ a, b ] ->
-                        Result.map2 Tuple.pair (Value.num a) (Value.num b)
-
-                    _ ->
-                        Err "Expected a 2-tuple site like ( 0.3, -0.5 )"
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"voronoi\"\n    , sites =\n        "
-        ++ Value.renderList "        " (List.map (\( x, y ) -> "( " ++ Value.numStr x ++ ", " ++ Value.numStr y ++ " )") d.sites)
-        ++ "\n    , resolution = "
-        ++ String.fromInt d.resolution
-        ++ "\n    , hue = "
-        ++ Value.numStr d.hue
-        ++ "\n    }\n"
+toSource =
+    Value.printScene "voronoi" modelCodec
 
 
 
@@ -175,8 +151,8 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Display"
-                    [ Form.slider "hue" 0 360 1 d.hue (\v -> toSource { d | hue = v })
-                    , Form.slider "resolution" 40 160 2 (toFloat d.resolution) (\v -> toSource { d | resolution = round v })
+                    [ Form.sliderField #hue toSource d "hue" 0 360 1
+                    , Form.intSliderField #resolution toSource d "resolution" 40 160 2
                     ]
                 , Form.group "Sites"
                     [ Form.presets

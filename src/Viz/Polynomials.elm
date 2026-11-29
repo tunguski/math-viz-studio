@@ -69,52 +69,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map5 Model
-                    (Value.listField "polys" fs |> Result.andThen (Value.traverse poly))
-                    (Value.numField "xMin" fs)
-                    (Value.numField "xMax" fs)
-                    (Value.numField "yMin" fs)
-                    (Value.numField "yMax" fs)
-            )
-
-
-poly : Value.V -> Result String Poly
-poly v =
-    Value.record v
-        |> Result.andThen
-            (\fs ->
-                Result.map2 Poly
-                    (Value.listField "coeffs" fs |> Result.andThen (Value.traverse Value.num))
-                    (Value.strField "color" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"polynomials\"\n    , polys =\n        "
-        ++ Value.renderList "        " (List.map polyStr d.polys)
-        ++ "\n    , xMin = "
-        ++ Value.numStr d.xMin
-        ++ "\n    , xMax = "
-        ++ Value.numStr d.xMax
-        ++ "\n    , yMin = "
-        ++ Value.numStr d.yMin
-        ++ "\n    , yMax = "
-        ++ Value.numStr d.yMax
-        ++ "\n    }\n"
-
-
-polyStr : Poly -> String
-polyStr p =
-    "{ coeffs = [ " ++ String.join ", " (List.map Value.numStr p.coeffs) ++ " ], color = \"" ++ p.color ++ "\" }"
-
+toSource =
+    Value.printScene "polynomials" modelCodec
 
 
 -- MATHS -------------------------------------------------------------------------------------------
@@ -362,10 +329,10 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Window"
-                    [ Form.slider "x min" -20 0 0.5 d.xMin (\v -> toSource { d | xMin = v })
-                    , Form.slider "x max" 0 20 0.5 d.xMax (\v -> toSource { d | xMax = v })
-                    , Form.slider "y min" -20 0 0.5 d.yMin (\v -> toSource { d | yMin = v })
-                    , Form.slider "y max" 0 20 0.5 d.yMax (\v -> toSource { d | yMax = v })
+                    [ Form.sliderField #xMin toSource d "x min" -20 0 0.5
+                    , Form.sliderField #xMax toSource d "x max" 0 20 0.5
+                    , Form.sliderField #yMin toSource d "y min" -20 0 0.5
+                    , Form.sliderField #yMax toSource d "y max" 0 20 0.5
                     ]
                 , Form.group "Polynomials"
                     (List.indexedMap

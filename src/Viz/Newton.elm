@@ -46,34 +46,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map4 Model
-                    (Value.intField "resolution" fs)
-                    (Value.intField "maxIter" fs)
-                    (Value.numField "hue" fs)
-                    (Value.strField "stroke" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"newton\"\n"
-        ++ "    , resolution = "
-        ++ String.fromInt d.resolution
-        ++ "\n    , maxIter = "
-        ++ String.fromInt d.maxIter
-        ++ "\n    , hue = "
-        ++ Value.numStr d.hue
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "newton" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -241,12 +226,12 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Colour"
-                    [ Form.slider "hue" 0 360 1 d.hue (\v -> toSource { d | hue = v })
-                    , Form.colorRow "non-converged" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.sliderField #hue toSource d "hue" 0 360 1
+                    , Form.colorField #stroke toSource d "non-converged"
                     ]
                 , Form.group "Quality"
-                    [ Form.slider "max iterations" 8 80 1 (toFloat d.maxIter) (\v -> toSource { d | maxIter = round v })
-                    , Form.slider "resolution" 40 150 2 (toFloat d.resolution) (\v -> toSource { d | resolution = round v })
+                    [ Form.intSliderField #maxIter toSource d "max iterations" 8 80 1
+                    , Form.intSliderField #resolution toSource d "resolution" 40 150 2
                     ]
                 , Form.group "Palette"
                     [ Form.presets

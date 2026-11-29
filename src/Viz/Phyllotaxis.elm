@@ -46,34 +46,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map4 Model
-                    (Value.intField "count" fs)
-                    (Value.numField "angle" fs)
-                    (Value.numField "spread" fs)
-                    (Value.strField "stroke" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"phyllotaxis\"\n"
-        ++ "    , count = "
-        ++ String.fromInt d.count
-        ++ "\n    , angle = "
-        ++ Value.numStr d.angle
-        ++ "\n    , spread = "
-        ++ Value.numStr d.spread
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "phyllotaxis" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -128,10 +113,10 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Spiral"
-                    [ Form.slider "seeds" 50 2000 10 (toFloat d.count) (\v -> toSource { d | count = round v })
-                    , Form.slider "angle (°)" 130 145 0.1 d.angle (\v -> toSource { d | angle = v })
-                    , Form.slider "spread" 4 16 0.2 d.spread (\v -> toSource { d | spread = v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.intSliderField #count toSource d "seeds" 50 2000 10
+                    , Form.sliderField #angle toSource d "angle (°)" 130 145 0.1
+                    , Form.sliderField #spread toSource d "spread" 4 16 0.2
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Presets"
                     [ Form.presets

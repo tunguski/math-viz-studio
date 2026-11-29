@@ -46,43 +46,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map5 (\width segU segV yaw pitch -> ( width, segU, ( segV, yaw, pitch ) ))
-                    (Value.numField "width" fs)
-                    (Value.intField "segU" fs)
-                    (Value.intField "segV" fs)
-                    (Value.numField "yaw" fs)
-                    (Value.numField "pitch" fs)
-                    |> Result.andThen
-                        (\( width, segU, ( segV, yaw, pitch ) ) ->
-                            Result.map (\stroke -> Model width segU segV yaw pitch stroke)
-                                (Value.strField "stroke" fs)
-                        )
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"mobius\"\n    , width = "
-        ++ Value.numStr d.width
-        ++ "\n    , segU = "
-        ++ String.fromInt d.segU
-        ++ "\n    , segV = "
-        ++ String.fromInt d.segV
-        ++ "\n    , yaw = "
-        ++ Value.numStr d.yaw
-        ++ "\n    , pitch = "
-        ++ Value.numStr d.pitch
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "mobius" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -132,13 +108,13 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Strip"
-                    [ Form.slider "width" 0.2 1 0.02 d.width (\v -> toSource { d | width = v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.sliderField #width toSource d "width" 0.2 1 0.02
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Mesh"
-                    [ Form.slider "length divisions" 16 64 1 (toFloat d.segU) (\v -> toSource { d | segU = round v })
-                    , Form.slider "width divisions" 3 16 1 (toFloat d.segV) (\v -> toSource { d | segV = round v })
-                    , Form.slider "pitch" 0 6.2832 0.01 d.pitch (\v -> toSource { d | pitch = v })
+                    [ Form.intSliderField #segU toSource d "length divisions" 16 64 1
+                    , Form.intSliderField #segV toSource d "width divisions" 3 16 1
+                    , Form.sliderField #pitch toSource d "pitch" 0 6.2832 0.01
                     ]
                 , Form.group "Presets"
                     [ Form.presets

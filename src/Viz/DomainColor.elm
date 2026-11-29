@@ -46,31 +46,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map3 Model
-                    (Value.strField "fn" fs)
-                    (Value.intField "resolution" fs)
-                    (Value.numField "hue" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"domain\"\n"
-        ++ "    , fn = \""
-        ++ d.fn
-        ++ "\"\n    , resolution = "
-        ++ String.fromInt d.resolution
-        ++ "\n    , hue = "
-        ++ Value.numStr d.hue
-        ++ "\n    }\n"
-
+toSource =
+    Value.printScene "domain" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -239,8 +227,8 @@ controls source =
                         ]
                     ]
                 , Form.group "Display"
-                    [ Form.slider "hue" 0 360 1 d.hue (\v -> toSource { d | hue = v })
-                    , Form.slider "resolution" 40 160 2 (toFloat d.resolution) (\v -> toSource { d | resolution = round v })
+                    [ Form.sliderField #hue toSource d "hue" 0 360 1
+                    , Form.intSliderField #resolution toSource d "resolution" 40 160 2
                     ]
                 , Form.hint "Zeros are where all hues meet; the wraps count the order."
                 ]

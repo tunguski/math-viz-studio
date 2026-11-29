@@ -43,28 +43,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map2 Model
-                    (Value.intField "size" fs)
-                    (Value.strField "stroke" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"ulam\"\n"
-        ++ "    , size = "
-        ++ String.fromInt d.size
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "ulam" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -201,8 +192,8 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Spiral"
-                    [ Form.slider "size" 21 161 2 (toFloat d.size) (\v -> toSource { d | size = round v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.intSliderField #size toSource d "size" 21 161 2
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Presets"
                     [ Form.presets

@@ -44,34 +44,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map4 Model
-                    (Value.intField "steps" fs)
-                    (Value.intField "seed" fs)
-                    (Value.numField "stepSize" fs)
-                    (Value.strField "stroke" fs)
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"walk\"\n"
-        ++ "    , steps = "
-        ++ String.fromInt d.steps
-        ++ "\n    , seed = "
-        ++ String.fromInt d.seed
-        ++ "\n    , stepSize = "
-        ++ Value.numStr d.stepSize
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "walk" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -124,9 +109,9 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Walk"
-                    [ Form.slider "steps" 100 30000 100 (toFloat d.steps) (\v -> toSource { d | steps = round v })
-                    , Form.slider "seed" 1 200 1 (toFloat d.seed) (\v -> toSource { d | seed = round v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.intSliderField #steps toSource d "steps" 100 30000 100
+                    , Form.intSliderField #seed toSource d "seed" 1 200 1
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Seeds"
                     [ Form.presets

@@ -1,5 +1,9 @@
 module Value exposing
     ( V
+    , ValueCodec(..)
+    , customCodec, decodeScene, printScene
+    , codecStart, codecField, codecFinish
+    , floatCodec, intCodec, stringCodec, boolCodec, listCodec, tuple2Codec, tuple3Codec
     , parseScene, kindOf
     , record, field, num, int, str, bool, list, tuple
     , numField, intField, strField, listField, traverse
@@ -21,6 +25,9 @@ numbers, strings, bools) — not a full interpreter; a model is just data.
 @docs header, numStr, renderList
 
 -}
+
+
+import Field exposing (Field)
 
 
 {-| A parsed Elm value. Opaque: decode it with the accessors below rather than pattern-matching. -}
@@ -465,3 +472,186 @@ renderList indent items =
                 ++ "\n"
                 ++ indent
                 ++ "]"
+
+
+
+-- GENERIC VALUE CODEC PROTOCOL --------------------------------------------------------------------
+
+
+{-| Bidirectional codec between an Elm value and the `scene = { ... }` source representation.
+Derive for any scene `Model` record via `derive Value.ValueCodec Model`. -}
+type ValueCodec a
+    = ValueCodec
+        { decode : V -> Result String a
+        , print : a -> String
+        , printFields : Maybe (a -> List ( String, String ))
+        }
+
+
+customCodec : (V -> Result String a) -> (a -> String) -> ValueCodec a
+customCodec dec pr =
+    ValueCodec { decode = dec, print = pr, printFields = Nothing }
+
+
+decodeScene : ValueCodec a -> String -> Result String a
+decodeScene (ValueCodec c) source =
+    parseScene source |> Result.andThen c.decode
+
+
+printScene : String -> ValueCodec a -> a -> String
+printScene kind (ValueCodec c) model =
+    let
+        entries =
+            ( "kind", "\"" ++ escapeStr kind ++ "\"" )
+                :: (case c.printFields of
+                        Just f ->
+                            f model
+
+                        Nothing ->
+                            []
+                   )
+    in
+    header
+        ++ "    { "
+        ++ String.join "\n    , " (List.map (\( k, v ) -> k ++ " = " ++ v) entries)
+        ++ "\n    }\n"
+
+
+escapeStr : String -> String
+escapeStr s =
+    s
+        |> String.replace "\\" "\\\\"
+        |> String.replace "\"" "\\\""
+
+
+floatCodec : ValueCodec Float
+floatCodec =
+    customCodec num numStr
+
+
+intCodec : ValueCodec Int
+intCodec =
+    customCodec int String.fromInt
+
+
+stringCodec : ValueCodec String
+stringCodec =
+    customCodec str (\s -> "\"" ++ escapeStr s ++ "\"")
+
+
+boolCodec : ValueCodec Bool
+boolCodec =
+    customCodec bool
+        (\b ->
+            if b then
+                "True"
+
+            else
+                "False"
+        )
+
+
+listCodec : ValueCodec a -> ValueCodec (List a)
+listCodec (ValueCodec item) =
+    customCodec
+        (list >> Result.andThen (traverse item.decode))
+        (\xs -> renderList "        " (List.map item.print xs))
+
+
+tuple2Codec : ValueCodec a -> ValueCodec b -> ValueCodec ( a, b )
+tuple2Codec (ValueCodec ca) (ValueCodec cb) =
+    customCodec
+        (\v ->
+            tuple v
+                |> Result.andThen
+                    (\xs ->
+                        case xs of
+                            [ a, b ] ->
+                                Result.map2 Tuple.pair (ca.decode a) (cb.decode b)
+
+                            _ ->
+                                Err "Expected a 2-tuple"
+                    )
+        )
+        (\( a, b ) -> "( " ++ ca.print a ++ ", " ++ cb.print b ++ " )")
+
+
+tuple3Codec : ValueCodec a -> ValueCodec b -> ValueCodec c -> ValueCodec ( a, b, c )
+tuple3Codec (ValueCodec ca) (ValueCodec cb) (ValueCodec cc) =
+    customCodec
+        (\v ->
+            tuple v
+                |> Result.andThen
+                    (\xs ->
+                        case xs of
+                            [ a, b, c ] ->
+                                Result.map3 (\x y z -> ( x, y, z )) (ca.decode a) (cb.decode b) (cc.decode c)
+
+                            _ ->
+                                Err "Expected a 3-tuple"
+                    )
+        )
+        (\( a, b, c ) -> "( " ++ ca.print a ++ ", " ++ cb.print b ++ ", " ++ cc.print c ++ " )")
+
+
+type CodecAcc r ctor
+    = CodecAcc
+        { decode : List ( String, V ) -> Result String ctor
+        , printFields : List (r -> ( String, String ))
+        }
+
+
+codecStart : ctor -> CodecAcc r ctor
+codecStart ctor =
+    CodecAcc
+        { decode = \_ -> Ok ctor
+        , printFields = []
+        }
+
+
+codecField : Field r a -> ValueCodec a -> CodecAcc r (a -> rest) -> CodecAcc r rest
+codecField f (ValueCodec ca) (CodecAcc acc) =
+    CodecAcc
+        { decode =
+            \fs ->
+                acc.decode fs
+                    |> Result.andThen
+                        (\fn ->
+                            field f.name fs
+                                |> Result.andThen ca.decode
+                                |> Result.map fn
+                        )
+        , printFields = acc.printFields ++ [ \r -> ( f.name, ca.print (f.get r) ) ]
+        }
+
+
+codecFinish : CodecAcc r r -> ValueCodec r
+codecFinish (CodecAcc acc) =
+    let
+        renderFields r =
+            List.map (\fn -> fn r) acc.printFields
+    in
+    ValueCodec
+        { decode = \v -> record v |> Result.andThen acc.decode
+        , print =
+            \r ->
+                "{ "
+                    ++ String.join ", " (List.map (\( k, val ) -> k ++ " = " ++ val) (renderFields r))
+                    ++ " }"
+        , printFields = Just renderFields
+        }
+
+
+protocol ValueCodec a where
+    recordStart = codecStart
+    recordField = codecField
+    recordFinish = codecFinish
+
+
+instance ValueCodec Float = floatCodec
+instance ValueCodec Int = intCodec
+instance ValueCodec String = stringCodec
+instance ValueCodec Bool = boolCodec
+instance ValueCodec (List a) = listCodec
+instance ValueCodec ( a, b ) = tuple2Codec
+instance ValueCodec ( a, b, c ) = tuple3Codec

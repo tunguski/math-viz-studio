@@ -42,55 +42,19 @@ viz =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map5 Model
-                    (Value.strField "axiom" fs)
-                    (Value.listField "rules" fs |> Result.andThen (Value.traverse rule))
-                    (Value.numField "angle" fs)
-                    (Value.intField "iterations" fs)
-                    (Value.strField "stroke" fs)
-            )
-
-
-rule : Value.V -> Result String ( String, String )
-rule v =
-    Value.tuple v
-        |> Result.andThen
-            (\xs ->
-                case xs of
-                    [ a, b ] ->
-                        Result.map2 Tuple.pair (Value.str a) (Value.str b)
-
-                    _ ->
-                        Err "Expected a 2-tuple rule like ( \"F\", \"F+F\" )"
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"lsystem\"\n"
-        ++ "    , axiom = \""
-        ++ d.axiom
-        ++ "\"\n    , rules =\n        "
-        ++ Value.renderList "        " (List.map ruleStr d.rules)
-        ++ "\n    , angle = "
-        ++ Value.numStr d.angle
-        ++ "\n    , iterations = "
-        ++ String.fromInt d.iterations
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
-
-ruleStr : ( String, String ) -> String
-ruleStr ( from, to ) =
-    "( \"" ++ from ++ "\", \"" ++ to ++ "\" )"
+toSource =
+    Value.printScene "lsystem" modelCodec
 
 
 

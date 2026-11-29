@@ -1,6 +1,7 @@
 module Form exposing
     ( controls, group, note, subhead, hint
     , slider, colorRow, numCell, preset, presets, table, row, tableHead
+    , sliderField, intSliderField, colorField
     , updateAt
     )
 
@@ -14,6 +15,7 @@ module Form exposing
 
 -}
 
+import Field exposing (Field)
 import Html exposing (Html, button, div, input, span, text)
 import Html.Attributes as Attr exposing (class)
 import Html.Events exposing (onClick, onInput)
@@ -76,6 +78,24 @@ colorRow label val toSrc =
         [ span [ class "mv-ctrl-label" ] [ text label ]
         , input [ Attr.type_ "color", Attr.value val, class "mv-color", onInput toSrc ] []
         ]
+
+
+{-| A slider bound directly to a `Float` model field via a `#field` lens. -}
+sliderField : Field d Float -> (d -> String) -> d -> String -> Float -> Float -> Float -> Html String
+sliderField f toSrc d label mn mx stp =
+    slider label mn mx stp (f.get d) (\v -> toSrc (f.set v d))
+
+
+{-| A slider bound directly to an `Int` model field via a `#field` lens. -}
+intSliderField : Field d Int -> (d -> String) -> d -> String -> Float -> Float -> Float -> Html String
+intSliderField f toSrc d label mn mx stp =
+    slider label mn mx stp (toFloat (f.get d)) (\v -> toSrc (f.set (round v) d))
+
+
+{-| A colour picker bound directly to a `String` model field via a `#field` lens. -}
+colorField : Field d String -> (d -> String) -> d -> String -> Html String
+colorField f toSrc d label =
+    colorRow label (f.get d) (\s -> toSrc (f.set s d))
 
 
 {-| A compact numeric cell (for tables of values, like the affine maps). -}

@@ -47,47 +47,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map5 (\m n1 n2 n3 a -> ( m, n1, ( n2, n3, a ) ))
-                    (Value.numField "m" fs)
-                    (Value.numField "n1" fs)
-                    (Value.numField "n2" fs)
-                    (Value.numField "n3" fs)
-                    (Value.numField "a" fs)
-                    |> Result.andThen
-                        (\( m, n1, ( n2, n3, a ) ) ->
-                            Result.map2 (\b stroke -> Model m n1 n2 n3 a b stroke)
-                                (Value.numField "b" fs)
-                                (Value.strField "stroke" fs)
-                        )
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"superformula\"\n"
-        ++ "    , m = "
-        ++ Value.numStr d.m
-        ++ "\n    , n1 = "
-        ++ Value.numStr d.n1
-        ++ "\n    , n2 = "
-        ++ Value.numStr d.n2
-        ++ "\n    , n3 = "
-        ++ Value.numStr d.n3
-        ++ "\n    , a = "
-        ++ Value.numStr d.a
-        ++ "\n    , b = "
-        ++ Value.numStr d.b
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "superformula" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -153,11 +125,11 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Shape"
-                    [ Form.slider "m (symmetry)" 0 20 0.5 d.m (\v -> toSource { d | m = v })
-                    , Form.slider "n1" 0.1 8 0.1 d.n1 (\v -> toSource { d | n1 = v })
-                    , Form.slider "n2" 0.1 8 0.1 d.n2 (\v -> toSource { d | n2 = v })
-                    , Form.slider "n3" 0.1 8 0.1 d.n3 (\v -> toSource { d | n3 = v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.sliderField #m toSource d "m (symmetry)" 0 20 0.5
+                    , Form.sliderField #n1 toSource d "n1" 0.1 8 0.1
+                    , Form.sliderField #n2 toSource d "n2" 0.1 8 0.1
+                    , Form.sliderField #n3 toSource d "n3" 0.1 8 0.1
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Presets"
                     [ Form.presets

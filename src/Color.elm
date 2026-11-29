@@ -21,6 +21,21 @@ vary along the figure, and only band the figure when it does.
 -}
 
 
+import Enum
+
+
+type Mode
+    = Fixed
+    | Cycle
+    | Gradient
+    | Pulse
+
+
+modeEnum : Enum.Enum Mode
+modeEnum =
+    derive Enum.Enum Mode
+
+
 {-| How a base colour becomes drawn colour(s). -}
 type Coloring
     = Uniform (Float -> String) -- phase -> colour (the same across the whole figure)
@@ -30,27 +45,15 @@ type Coloring
 {-| The registry of mode names, in menu order. -}
 modes : List String
 modes =
-    [ "fixed", "cycle", "gradient", "pulse" ]
+    List.map (Enum.toString modeEnum >> String.toLower) (Enum.all modeEnum)
 
 
 {-| A human label for a mode. -}
 label : String -> String
 label mode =
-    case mode of
-        "fixed" ->
-            "Fixed"
-
-        "cycle" ->
-            "Cycle"
-
-        "gradient" ->
-            "Gradient"
-
-        "pulse" ->
-            "Pulse"
-
-        _ ->
-            mode
+    Enum.fromStringLower modeEnum mode
+        |> Maybe.map (Enum.toString modeEnum)
+        |> Maybe.withDefault mode
 
 
 {-| Does this mode change over the animation clock? (So the preview knows to keep ticking even when

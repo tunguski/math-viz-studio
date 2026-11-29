@@ -46,44 +46,19 @@ default =
 -- DECODE / PRINT ----------------------------------------------------------------------------------
 
 
+modelCodec : Value.ValueCodec Model
+modelCodec =
+    derive Value.ValueCodec Model
+
+
 decode : String -> Result String Model
-decode source =
-    Value.parseScene source
-        |> Result.andThen Value.record
-        |> Result.andThen
-            (\fs ->
-                Result.map5 (\rMin rMax columns iterations settle -> ( rMin, rMax, ( columns, iterations, settle ) ))
-                    (Value.numField "rMin" fs)
-                    (Value.numField "rMax" fs)
-                    (Value.intField "columns" fs)
-                    (Value.intField "iterations" fs)
-                    (Value.intField "settle" fs)
-                    |> Result.andThen
-                        (\( rMin, rMax, ( columns, iterations, settle ) ) ->
-                            Result.map (\stroke -> Model rMin rMax columns iterations settle stroke)
-                                (Value.strField "stroke" fs)
-                        )
-            )
+decode =
+    Value.decodeScene modelCodec
 
 
 toSource : Model -> String
-toSource d =
-    Value.header
-        ++ "    { kind = \"bifurcation\"\n"
-        ++ "    , rMin = "
-        ++ Value.numStr d.rMin
-        ++ "\n    , rMax = "
-        ++ Value.numStr d.rMax
-        ++ "\n    , columns = "
-        ++ String.fromInt d.columns
-        ++ "\n    , iterations = "
-        ++ String.fromInt d.iterations
-        ++ "\n    , settle = "
-        ++ String.fromInt d.settle
-        ++ "\n    , stroke = \""
-        ++ d.stroke
-        ++ "\"\n    }\n"
-
+toSource =
+    Value.printScene "bifurcation" modelCodec
 
 
 -- RENDER ------------------------------------------------------------------------------------------
@@ -160,14 +135,14 @@ controls source =
         Ok d ->
             Form.controls
                 [ Form.group "Range"
-                    [ Form.slider "r min" 0 4 0.01 d.rMin (\v -> toSource { d | rMin = v })
-                    , Form.slider "r max" 0 4 0.01 d.rMax (\v -> toSource { d | rMax = v })
-                    , Form.colorRow "stroke" d.stroke (\s -> toSource { d | stroke = s })
+                    [ Form.sliderField #rMin toSource d "r min" 0 4 0.01
+                    , Form.sliderField #rMax toSource d "r max" 0 4 0.01
+                    , Form.colorField #stroke toSource d "stroke"
                     ]
                 , Form.group "Sampling"
-                    [ Form.slider "columns" 100 1500 50 (toFloat d.columns) (\v -> toSource { d | columns = round v })
-                    , Form.slider "iterations" 20 300 10 (toFloat d.iterations) (\v -> toSource { d | iterations = round v })
-                    , Form.slider "settle" 0 500 10 (toFloat d.settle) (\v -> toSource { d | settle = round v })
+                    [ Form.intSliderField #columns toSource d "columns" 100 1500 50
+                    , Form.intSliderField #iterations toSource d "iterations" 20 300 10
+                    , Form.intSliderField #settle toSource d "settle" 0 500 10
                     ]
                 , Form.group "Presets"
                     [ Form.presets
