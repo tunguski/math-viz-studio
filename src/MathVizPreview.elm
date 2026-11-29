@@ -119,21 +119,8 @@ update _ msg model =
 
 {-| The next colour mode in the registry, wrapping around. -}
 nextMode : String -> String
-nextMode mode =
-    let
-        step ms =
-            case ms of
-                a :: b :: rest ->
-                    if a == mode then
-                        b
-
-                    else
-                        step (b :: rest)
-
-                _ ->
-                    List.head Color.modes |> Maybe.withDefault "fixed"
-    in
-    step Color.modes
+nextMode =
+    Color.nextMode
 
 
 {-| Tick when running and either the geometry moves (`movable`) or the colour mode evolves over time

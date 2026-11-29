@@ -1,4 +1,4 @@
-module Color exposing (Coloring(..), resolve, solid, sample, modes, label, timeVarying)
+module Color exposing (Coloring(..), resolve, solid, sample, modes, nextMode, label, timeVarying)
 
 {-| **Pluggable colour-evolution functions.** A visualisation has a base colour (its `stroke`); a
 `Coloring` decides how that base is turned into the actual colour(s) drawn, possibly varying along the
@@ -46,6 +46,14 @@ type Coloring
 modes : List String
 modes =
     List.map (Enum.toString modeEnum >> String.toLower) (Enum.all modeEnum)
+
+
+{-| Advance to the next colour mode, wrapping around. -}
+nextMode : String -> String
+nextMode mode =
+    Enum.fromStringLower modeEnum mode
+        |> Maybe.map (Enum.next modeEnum >> Enum.toString modeEnum >> String.toLower)
+        |> Maybe.withDefault "fixed"
 
 
 {-| A human label for a mode. -}
